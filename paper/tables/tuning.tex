@@ -1,0 +1,21 @@
+\begin{tabular}{llr}
+\toprule
+Model & Candidate & Validation loss 2010--2017 \\
+\midrule
+GBM-FHS & max depth = 2, eta = 0.02 & 1.5372 \\
+ & max depth = 2, eta = 0.05 & \textbf{1.5357} \\
+ & max depth = 3, eta = 0.02 & 1.5379 \\
+ & max depth = 3, eta = 0.05 & 1.5381 \\
+ & max depth = 4, eta = 0.02 & 1.5411 \\
+ & max depth = 4, eta = 0.05 & 1.5372 \\
+\midrule
+LSTM-FHS & hidden = 8 & 1.5449 \\
+ & hidden = 16 & 1.5412 \\
+ & hidden = 32 & \textbf{1.5359} \\
+\midrule
+QGBM & max depth = 2, min child weight = 20 & \textbf{0.4607} \\
+ & max depth = 2, min child weight = 100 & 0.4720 \\
+ & max depth = 3, min child weight = 20 & 0.4772 \\
+ & max depth = 3, min child weight = 100 & 0.4764 \\
+\bottomrule
+\end{tabular}

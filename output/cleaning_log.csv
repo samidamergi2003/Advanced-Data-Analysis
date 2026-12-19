@@ -1,0 +1,7 @@
+step,rows_before,rows_after,rows_dropped,reason
+1a raw rows -> parseable dates,99547177,99547177,0,unparseable / missing date
+1b keep sample window,99547177,67662881,31884296,outside 1990-01-02..2024-12-31
+1c collapse stock rows to dates,67662881,8817,67654064,one row per trading day (market-level returns repeated per stock)
+2a drop days with missing vwretd,8817,8817,0,"missing code / non-numeric / < -1 (no backfill, no interpolation)"
+5a drop warm-up rows,8817,8752,65,rolling windows need up to 66 past days
+5b drop rows without target,8752,8751,1,last day has no t+1 return

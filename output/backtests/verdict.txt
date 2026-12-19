@@ -1,0 +1,4 @@
+Share of backtests passed (Kupiec, Christoffersen cc, Z2 at 5%): traditional 67%, ML 67%
+Best model by mean FZ0: traditional = GJR, ML = GBM; DM(GBM vs GJR) = -0.45 (p = 0.651)
+90% MCS on FZ0: HS, GJR, HAR, GBM, LSTM, QGBM
+VERDICT (Sec. 1.6): ML does NOT win (traditional models win or tie): the best ML model's FZ0 loss is not significantly lower than the best traditional model's; the MCS does not contain ML models only.

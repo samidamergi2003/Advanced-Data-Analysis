@@ -1,0 +1,40 @@
+# ---- Raw data: CRSP via WRDS, licensed, not redistributable -------------
+DataBaseAI.csv
+*.csv.gz
+
+# ---- Generated files that contain daily CRSP returns (rebuilt by the code)
+output/_cache_*
+output/_previous_log_version
+output/clean_data.*
+output/consistency_ew.csv
+output/vwretd_conflicts.csv
+output/backtests/losses.csv
+output/forecasts/*
+!output/forecasts/GJR_parameters.csv
+!output/forecasts/HAR_coefficients.csv
+!output/forecasts/ML_tuning.csv
+
+# ---- Run logs ---------------------------------------------------------------
+*.log
+
+# ---- Course documents and private notes -------------------------------------
+/*.pdf
+presentation/make_deck.js
+
+# ---- Python / Jupyter / editors -------------------------------------------
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ---- LaTeX build files --------------------------------------------------------
+paper/*.aux
+paper/*.out
+paper/*.thm
+paper/*.toc
+paper/*.synctex.gz
+paper/*.fls
+paper/*.fdb_latexmk

@@ -1,0 +1,170 @@
+% Results section. All numbers come from paper/tables/numbers.tex (generated).
+All results are for the \Tdays{} test days from 2 January 2018 to
+31 December 2024, on which a correct model has on average \ExpNN{}
+breaches of VaR$_{99}$ and \ExpSN{} breaches of VaR$_{97.5}$.
+
+\subsection{Estimated models}
+The last GJR estimate (December 2024) has $\alpha_1=\GjrAlpha$,
+$\gamma=\GjrGamma$, $\beta=\GjrBeta$ and $\nu=\GjrNu$: almost all the
+reaction to news comes from negative returns (leverage effect), the
+persistence $\alpha_1+\gamma/2+\beta=\GjrPers$ is high and the innovations
+have fat tails. The HAR daily coefficient is negative ($b_d=\HarBdFirst$ in
+2010 and $\HarBdLast$ in 2024) while the weekly and monthly ones carry the
+persistence ($b_w=\HarBwLast$, $b_m=\HarBmLast$); with the noisy proxy
+$r^2$, the daily component is nearly collinear with the weekly one and a
+few days of October 2008 dominate the fit, so the total effect of today's
+squared return remains positive through $b_w$ and $b_m$. For the ML models,
+the validation losses of Table~\ref{tab:tuning} are close to each other:
+shallow trees (depth 2) and the largest LSTM were chosen.
+
+Figures~\ref{fig:var-trad} and~\ref{fig:var-ml} show the VaR$_{99}$
+forecasts against the realised losses. Historical simulation is almost
+flat and only moves when extreme days enter or leave its 1,000-day window,
+so it breaches repeatedly in March 2020 and stays high long after the
+crisis. The volatility-filtered models jump within days of the first
+COVID-19 shocks; GJR even over-reacts, with a VaR$_{99}$ above 20\% in
+mid-March 2020, when its conditional volatility exceeds 100\% a year. The
+GBM forecast is the most reactive of the ML models, the LSTM is smoother,
+and the QGBM quantile is lower on average and almost constant in 2023,
+when the trees of that year's fit barely split.
+
+\begin{figure}[tbhp]
+\centering
+\includegraphics[width=0.95\textwidth]{traditional_var99.png}
+\caption{Realised daily loss $L_{t+1}$ (grey, decimal) and one-day
+VaR$_{99}$ forecasts of the traditional models (HS, GJR-FHS, HAR-FHS),
+2018--2024. Red dots: breaches $L_{t+1}>\VaR_{t+1|t}$; their number is in
+the legend.}
+\label{fig:var-trad}
+\end{figure}
+
+\begin{figure}[tbhp]
+\centering
+\includegraphics[width=0.95\textwidth]{ml_var99.png}
+\caption{Realised daily loss (grey, decimal) and one-day VaR$_{99}$
+forecasts of the ML models (GBM-FHS, LSTM-FHS, QGBM), 2018--2024. Red dots:
+breaches.}
+\label{fig:var-ml}
+\end{figure}
+
+\subsection{VaR backtests}
+Table~\ref{tab:coverage} reports the coverage tests and the traffic light.
+Historical simulation has \BrHS{} breaches of VaR$_{99}$: Kupiec rejects
+correct coverage ($p=\PucHS$) and so does the conditional coverage test
+($p=\PccHS$). Its breaches cluster in 2020 and its rolling count reaches
+\MaxHS{} breaches in 250 days, so HS spends \RedHS\% of the windows in the
+red zone (Figure~\ref{fig:tl}). The quantile GBM has the worst coverage of
+all, \BrQGBM{} breaches ($p=\PucQGBM$), and \BrSQGBM{} breaches of
+VaR$_{97.5}$ against \ExpSN{} expected: it forecasts the quantiles too
+low.
+
+The four FHS models have between \BrHAR{} and \BrLSTM{} breaches, all
+consistent with the 1\% rate, and pass the conditional coverage test at
+5\%. They never enter the red zone; GJR-FHS has the highest share of green
+windows (\GreenGJR\%), followed by GBM-FHS (\GreenGBM\%). The independence
+test alone rejects at 5\% for HAR-FHS ($p=\PindHAR$) and LSTM-FHS
+($p=\PindLSTM$), which have consecutive breaches in March 2020, but the
+joint $LR_{cc}$ is not rejected. GBM-FHS has the cleanest profile:
+\BrGBM{} breaches and no sign of clustering ($p_{ind}=\PindGBM$).
+
+\begin{table}[tbhp]
+\caption{VaR backtests on the \Tdays{} test days. $N$: number of breaches
+(expected \ExpNN{} at 99\% and \ExpSN{} at 97.5\%); $p_{uc}$ Kupiec,
+$p_{ind}$ Christoffersen independence, $p_{cc}$ conditional coverage.
+Traffic light: share of the rolling 250-day windows in the green and red
+zones, and maximum number of 99\% breaches in a window. Top: traditional
+models; bottom: ML models.}
+\label{tab:coverage}
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\input{tables/coverage}
+\end{table}
+
+\begin{figure}[tbhp]
+\centering
+\includegraphics[width=\textwidth]{traffic_light.png}
+\caption{Basel traffic light: number of VaR$_{99}$ breaches in the last 250
+trading days, for each model and each day from January 2019. Shaded bands:
+green (0--4), yellow (5--9) and red ($\ge 10$) zones.}
+\label{fig:tl}
+\end{figure}
+
+\subsection{ES backtest}
+The Acerbi--Szekely test (Table~\ref{tab:es}) gives the same picture for
+ES$_{97.5}$. HS ($Z_2=\ZtwoHS$, $p=\PzHS$) and QGBM ($Z_2=\ZtwoQGBM$,
+$p=\PzQGBM$) are rejected: they have too many breaches, and on the breach
+days the realised loss exceeds the forecast ES on average. The four FHS
+models have $Z_2$ between $\ZtwoGBM$ and $\ZtwoHAR$, well above the
+simulated 5\% critical values, so their ES is not significantly too small.
+The $Z_2$ values are all negative, which is the expected sign in a test
+period with a crash: even the accepted models slightly under-estimate the
+tail.
+
+\begin{table}[tbhp]
+\caption{ES backtest and losses. $Z_2$ of \eqref{eq:z2} with its simulated
+5\% critical value and one-sided $p$-value; mean realised loss and mean
+forecast ES$_{97.5}$ on the breach days (\%); mean FZ0 loss of
+(VaR$_{97.5}$, ES$_{97.5}$) and mean pinball loss of VaR$_{99}$ (lower is
+better) with their 90\% MCS $p$-values; number of decision backtests passed
+(Kupiec, $LR_{cc}$, $Z_2$ at 5\%).}
+\label{tab:es}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{\input{tables/es_losses}}
+\end{table}
+
+\subsection{Forecast comparison}
+On the FZ0 loss, GBM-FHS has the lowest mean (\FzGBM), followed by QGBM
+(\FzQGBM) and GJR-FHS (\FzGJR); HS is far behind (\FzHS). The
+Diebold--Mariano statistics (Table~\ref{tab:dm}) show that the differences
+among the five dynamic models are small and not significant: GBM-FHS
+against GJR-FHS gives $DM=\DmFzGBMGJR$ ($p=\DmPFzGBMGJR$). Only HS is
+significantly worse than some models, e.g.\ GBM-FHS against HS gives
+$DM=\DmFzGBMHS$ ($p=\DmPFzGBMHS$). Figure~\ref{fig:fz0} shows where the
+differences come from: HS loses most of its ground in March 2020, while
+GBM-FHS gains on GJR-FHS slowly and mostly after 2021.
+
+The VaR$_{99}$ pinball loss ranks GBM-FHS first as well, and here its
+advantage over GJR-FHS is significant at 5\% ($DM=\DmPinGBMGJR$,
+$p=\DmPPinGBMGJR$), but not over HAR-FHS ($p=\DmPPinGBMHAR$). The 90\% Model
+Confidence Set keeps all six models for both losses, including HS (MCS
+$p$-value \McsPHS). The losses of daily tail forecasts are very noisy, a
+few crisis days dominate their means, and seven years of data do not
+separate the models.
+
+QGBM illustrates the difference between calibration and scoring: it fails
+both coverage and the ES test, yet its mean FZ0 is second best. Its tail
+forecasts are low and sharp, which pays off on the many calm days and
+costs only on the breach days; the backtests, which look at calibration,
+reject it, while the average loss does not. This is why the decision rule
+requires both.
+
+\begin{table}[tbhp]
+\caption{Diebold--Mariano statistics on the FZ0 loss, row model against
+column model (Newey--West variance with 7 lags). Negative: the row model
+has the lower loss; $|DM|>1.96$ is significant at 5\%.}
+\label{tab:dm}
+\centering\footnotesize
+\input{tables/dm_fz0}
+\end{table}
+
+\begin{figure}[tbhp]
+\centering
+\includegraphics[width=\textwidth]{cumulative_fz0.png}
+\caption{Cumulative sum of the daily FZ0 loss of each model minus that of
+GJR-FHS, 2018--2024. A line going down means that the model forecasts
+(VaR$_{97.5}$, ES$_{97.5}$) better than GJR-FHS over that period.}
+\label{fig:fz0}
+\end{figure}
+
+\subsection{Verdict}
+The decision rule of Section~\ref{sec:question} gives, as printed by
+\texttt{backtesting.py}:
+\input{tables/verdict}
+Each family has two models out of three that pass all three decision
+backtests (GJR and HAR; GBM and LSTM) and one that fails all of them (HS;
+QGBM), so condition (a) holds with equality. But the best ML model,
+GBM-FHS, is not significantly better than GJR-FHS on the FZ0 loss, and the
+MCS contains both families. Machine learning does not beat the
+econometric models on this question; at best, gradient-boosted volatility
+ties with GJR-GARCH and improves the VaR$_{99}$ pinball loss.

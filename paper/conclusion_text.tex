@@ -1,0 +1,39 @@
+% Conclusion section.
+I compared three econometric and three machine-learning models for the
+one-day 99\% VaR and 97.5\% ES of the CRSP value-weighted US market, on
+seven out-of-sample years that include the COVID-19 crash, with the
+backtests and scoring rules used in banking regulation. The answer to the
+research question is negative: machine learning does not forecast these
+risk measures significantly better than the econometric benchmarks.
+
+Three lessons stand out. First, \emph{what matters most is volatility
+filtering, not the family of the model}: the four models that scale a
+common residual distribution by a volatility forecast, whether GJR, HAR,
+gradient boosting or an LSTM, pass the coverage and ES tests, while the two
+models without it, historical simulation and the direct quantile GBM, fail.
+Second, among the filtered models, gradient-boosted volatility trained with
+QLIKE is the best on both losses and significantly improves on GJR for the
+VaR$_{99}$ pinball loss, but its advantage for the joint VaR--ES loss is
+small and not significant. Third, a model can score well on average and
+still be badly calibrated, as the quantile GBM shows; backtests and
+scoring rules answer different questions and both are needed.
+
+\paragraph{Limitations} The study uses one series, the US market index,
+whose dynamics are well captured by GARCH-type models; the volatility proxy
+is the squared daily return, because the extract has no intraday data; the
+ML models are refitted once a year and the econometric ones every 22 days;
+the hyperparameter grids are small, and the validation years that choose
+them also fill the first FHS windows. With about 1,800 test days the MCS
+cannot separate the models, so a tie is also a statement about the power
+of the tests. The value-weighted return could not be rebuilt from the
+stock file because prices and delisting returns are missing, only the
+equal-weighted one.
+
+\paragraph{Next steps} Natural extensions are (i) intraday realised
+measures as target and predictors, which reduce the noise of the
+volatility proxy; (ii) more predictors, such as the VIX, the term
+structure or credit spreads, which is where ML has been found to help;
+(iii) training the ML models directly on the FZ0 loss, so that VaR and ES
+are learned jointly; and (iv) applying the same pipeline to individual
+stocks, sectors or other asset classes, where the econometric models are
+less well specified and the room for machine learning is larger.

@@ -1,0 +1,2 @@
+days,corr,mean_abs_diff,median_abs_diff,max_abs_diff,share_abs_diff_below_1bp,share_abs_diff_below_10bp,mean_stocks_per_day,vw_check
+8751,0.999924860690719,5.40053761669252e-05,5.457722832722875e-06,0.0020825690906691313,0.8525882756256428,0.9984001828362473,7570.573762998514,not possible: no PRC (market caps) and no DLRET in the extract

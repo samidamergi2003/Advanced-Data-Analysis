@@ -1,0 +1,8 @@
+# Python 3.9 (tested with 3.9.12). CPU only, no GPU needed.
+numpy==2.0.2
+pandas==2.3.3
+pyarrow==21.0.0
+scipy==1.13.1
+matplotlib==3.9.4
+xgboost==2.1.4
+torch==2.8.0

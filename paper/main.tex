@@ -1,0 +1,609 @@
+% Research paper, Advanced Data Analytics (UNIL, 2026).
+% SIAM article style (siamart171218.cls, the class of the SIAM journals template).
+% Build: python paper/make_tables.py, then (in paper/) pdflatex main; pdflatex main.
+\documentclass[onefignum,onetabnum]{siamart171218}
+
+\usepackage{amsfonts,amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\sloppy
+\graphicspath{{../output/figures/}{../output/backtests/}}
+
+\input{tables/numbers}
+
+\newcommand{\VaR}{\mathrm{VaR}}
+\newcommand{\ES}{\mathrm{ES}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\E}{\mathbb{E}}
+
+\headers{Machine learning versus econometrics for VaR and ES}{S. Damergi}
+
+\title{Do Machine-Learning Models Forecast Value-at-Risk and Expected
+Shortfall of the US Equity Market Better than Econometric Models?
+A Basel-Style Backtest, 2018--2024\thanks{Individual project, Advanced Data
+Analytics, University of Lausanne, December 2026. Code and instructions:
+see the repository README.}}
+
+\author{Sami Damergi\thanks{HEC Lausanne, University of Lausanne,
+Switzerland.}}
+
+\begin{document}
+\maketitle
+
+% =============================================================================
+\begin{abstract}
+I compare three econometric and three machine-learning (ML) models for the
+one-day 99\% Value-at-Risk (VaR) and 97.5\% Expected Shortfall (ES) of the
+CRSP value-weighted US stock market. The econometric side is historical
+simulation, GJR-GARCH(1,1) with Student-$t$ innovations and the HAR model of
+realised variance; the ML side is a gradient-boosted volatility model and an
+LSTM volatility model, both trained with the QLIKE loss, and a quantile
+gradient-boosting model that forecasts the quantiles directly. All
+volatility models share the same filtered-historical-simulation tail step,
+so differences in the backtests come from the volatility forecast alone.
+Models are tuned on 1990--2017 only and evaluated on \Tdays{} out-of-sample
+days from January 2018 to December 2024, a period that contains the
+COVID-19 crash. The evaluation follows the Basel framework: Kupiec and
+Christoffersen tests and the traffic light for VaR, the Acerbi--Szekely
+$Z_2$ test for ES, and the FZ0 and pinball losses with Diebold--Mariano tests
+and the Model Confidence Set to rank the models. Volatility-filtered models,
+econometric or ML, pass the coverage tests; historical simulation and the
+direct quantile model do not. The ML volatility models are statistically
+indistinguishable from GJR and HAR, so by the pre-registered decision rule
+ML does not beat the econometric benchmarks on this market index.
+\end{abstract}
+
+\begin{keywords}
+Value-at-Risk, Expected Shortfall, backtesting, GARCH, HAR, gradient
+boosting, LSTM, quantile regression, model confidence set
+\end{keywords}
+
+\begin{AMS}
+62M10, 62P05, 91G70, 68T07
+\end{AMS}
+
+% =============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Banks hold capital against the losses of their trading books, and the size
+of that capital is driven by a forecast: how much can the portfolio lose
+tomorrow in a bad day? Under the Basel market-risk framework the answer has
+long been the 99\% Value-at-Risk, and since the Fundamental Review of the
+Trading Book it is the 97.5\% Expected Shortfall, which also looks at the
+size of the losses beyond the quantile
+\cite{BCBS1996,BCBS2019}. Both numbers are tail forecasts of a conditional
+distribution, and the standard tools to produce them are econometric:
+historical simulation, GARCH-type volatility models and, more recently,
+models of realised variance.
+
+Machine learning has changed volatility and return forecasting in many
+other settings \cite{GuKellyXiu2020,ChristensenSiggaardVeliyev2023}. Tree
+ensembles and recurrent networks can use many predictors, capture
+non-linear effects and learn the dependence on past information from the
+data rather than from a parametric recursion. It is therefore natural to ask
+whether they also produce better risk forecasts, where ``better'' has a
+precise regulatory meaning: forecasts that pass the backtests used by
+supervisors and that score a lower value of a consistent loss function.
+
+This paper answers that question for a single, well-documented series: the
+daily value-weighted return of all US common stocks in CRSP. I build six
+models, three of each family, run them on identical information sets and on
+the same \Tdays{} test days, and judge them with the full Basel toolkit. The
+design isolates the volatility forecast: four of the six models feed the
+same filtered-historical-simulation (FHS) step, so a difference between,
+say, GJR-FHS and LSTM-FHS can only come from the volatility each model
+predicts.
+
+The main findings are the following. (i) Historical simulation fails the
+coverage tests: its VaR reacts too late to the COVID-19 crash and its
+breaches cluster. (ii) All four volatility-filtered models, two econometric
+and two ML, have breach counts close to the expected number and pass the
+Kupiec and Christoffersen tests. (iii) The quantile gradient-boosting model,
+which forecasts the quantiles directly without a volatility model,
+under-predicts the tail. (iv) On the FZ0 loss, the best ML model is not
+significantly better than the best econometric model, and the Model
+Confidence Set contains models of both families. The pre-registered
+decision rule therefore does not declare ML the winner.
+
+Section~\ref{sec:question} states the question and reviews the literature,
+Section~\ref{sec:method} gives the models and the tests,
+Section~\ref{sec:data} the data and their cleaning,
+Section~\ref{sec:impl} the implementation, Section~\ref{sec:results} the
+results and Section~\ref{sec:conclusion} concludes.
+Appendix~\ref{app:tools} declares the tools used.
+
+% =============================================================================
+\section{Research question and related literature}
+\label{sec:question}
+
+\paragraph{Question}
+\emph{Do machine-learning methods forecast the one-day 99\% VaR and 97.5\%
+ES of the CRSP value-weighted US equity market better than traditional
+econometric models, when ``better'' is judged by Basel-style backtests and
+by consistent scoring rules?}
+
+The answer is decided by a rule fixed before looking at the test data:
+ML wins if (a) the ML models pass the decision backtests (Kupiec,
+Christoffersen conditional coverage and Acerbi--Szekely $Z_2$, all at 5\%)
+at least as often as the econometric models, \emph{and} (b) the best ML
+model has a significantly lower FZ0 loss than the best econometric model
+(Diebold--Mariano at 5\%) or the 90\% Model Confidence Set contains ML
+models only. Otherwise the econometric models win or tie.
+
+\paragraph{Risk measures and their backtests}
+VaR is the quantile of the loss distribution; ES is the average loss
+beyond it and is coherent \cite{Artzner1999}. The classic VaR backtests are
+the unconditional coverage test of Kupiec \cite{Kupiec1995} and the
+independence and conditional coverage tests of Christoffersen
+\cite{Christoffersen1998}; the Basel traffic light \cite{BCBS1996} turns the
+number of 99\% breaches in 250 days into a capital multiplier. ES is not
+elicitable on its own \cite{Gneiting2011}, which made its backtesting
+harder; Acerbi and Szekely \cite{AcerbiSzekely2014} proposed tests that use
+the predictive distribution, and Fissler and Ziegel \cite{FisslerZiegel2016}
+showed that the pair (VaR, ES) is jointly elicitable. Patton, Ziegel and
+Chen \cite{PattonZiegelChen2019} derived the FZ0 loss, the member of this
+family I use to rank models. Forecasts are compared with the
+Diebold--Mariano test \cite{DieboldMariano1995} and with the Model
+Confidence Set \cite{HansenLundeNason2011}.
+
+\paragraph{Econometric models}
+Historical simulation is the industry default but reacts slowly to new
+volatility regimes \cite{Pritsker2006}. GARCH \cite{Bollerslev1986} and its
+asymmetric GJR version \cite{GJR1993} model the conditional variance; the
+HAR model \cite{Corsi2009} captures the long memory of realised variance
+with daily, weekly and monthly components. Filtered historical simulation
+\cite{BaroneAdesi1999,HullWhite1998} combines a volatility model with the
+empirical distribution of standardised residuals, and is the approach of
+McNeil and Frey \cite{McNeilFrey2000} without the extreme-value step.
+
+\paragraph{Machine-learning models}
+Gradient boosting \cite{ChenGuestrin2016} and LSTM networks
+\cite{Hochreiter1997} have been applied to realised-volatility forecasting
+with mixed results: Bucci \cite{Bucci2020} finds gains of recurrent networks
+over HAR, while Christensen, Siggaard and Veliyev
+\cite{ChristensenSiggaardVeliyev2023} find that tree ensembles and
+networks improve on HAR mainly through additional predictors. For tail
+risk, quantile regression \cite{KoenkerBassett1978} can be estimated by
+boosting with the pinball loss, and ES can be built from a grid of
+quantiles \cite{Taylor2019}. The training loss matters: QLIKE is robust to
+the noise in the volatility proxy \cite{Patton2011}, so it is the loss I
+use for the ML volatility models.
+
+The contribution of this paper is a controlled comparison: the same data,
+the same information set, the same tail step and the same test days for
+all models, evaluated with VaR \emph{and} ES backtests and with formal
+forecast-comparison tests, on a test period that includes a severe crisis.
+
+% =============================================================================
+\section{Methodology}
+\label{sec:method}
+
+\subsection{Losses, VaR and ES}
+Let $r_t$ be the simple daily return of the market and $L_t=-r_t$ the loss.
+Given the information $\mathcal{F}_t$ at the close of day $t$, the
+forecasts for day $t+1$ are
+\begin{equation}
+\begin{aligned}
+\VaR^{\alpha}_{t+1|t}&=\inf\{\ell: P(L_{t+1}\le \ell\mid\mathcal{F}_t)\ge\alpha\},\\
+\ES^{\alpha}_{t+1|t}&=\E\bigl[L_{t+1}\mid L_{t+1}\ge\VaR^{\alpha}_{t+1|t},\mathcal{F}_t\bigr],
+\end{aligned}
+\label{eq:var-es}
+\end{equation}
+for $\alpha=0.99$ (VaR, Basel 2.5) and $\alpha=0.975$ (VaR and ES, FRTB).
+
+\subsection{Traditional models}
+\paragraph{Historical simulation (HS)} $\VaR$ and $\ES$ are the empirical
+quantile and tail mean of the last $W=1{,}000$ losses.
+
+\paragraph{GJR-GARCH(1,1)-$t$} The return is $r_t=\mu+\varepsilon_t$,
+$\varepsilon_t=\sigma_t z_t$ with
+\begin{equation}
+\sigma^2_{t}=\omega+(\alpha_1+\gamma\,\1\{\varepsilon_{t-1}<0\})\,\varepsilon_{t-1}^2+\beta\,\sigma^2_{t-1},
+\label{eq:gjr}
+\end{equation}
+and $z_t$ standardised Student-$t$ with $\nu$ degrees of freedom. The
+parameters are estimated by maximum likelihood (SLSQP with stationarity
+constraint $\alpha_1+\gamma/2+\beta<1$) on an expanding window and
+re-estimated every 22 trading days.
+
+\paragraph{HAR} The squared return $r_{t+1}^2$ is regressed by OLS on the
+daily, weekly and monthly averages of past squared returns,
+\begin{equation}
+r^2_{t+1}=b_0+b_d\,RV^{(d)}_t+b_w\,RV^{(w)}_t+b_m\,RV^{(m)}_t+u_{t+1},
+\label{eq:har}
+\end{equation}
+with $RV^{(d)}_t=r_t^2$, $RV^{(w)}_t$ and $RV^{(m)}_t$ the 5- and 22-day
+means; the fitted value is floored at a small positive number and
+$\hat\sigma^2_{t+1|t}$ is the forecast. The regression is refitted every 22
+days on an expanding window and the mean is set to zero.
+
+\subsection{Common tail step: filtered historical simulation}
+Given a volatility forecast $\hat\sigma_{t+1|t}$ and mean $\hat\mu_t$, the
+standardised residuals $\hat z_s=(r_s-\hat\mu_{s-1})/\hat\sigma_{s|s-1}$ of
+the last $W=1{,}000$ days, computed from \emph{out-of-sample} forecasts
+only, give the empirical quantile $\hat q_\alpha$ and tail mean $\hat
+e_\alpha$ of $-z$, and
+\begin{equation}
+\VaR^\alpha_{t+1|t}=-\hat\mu_t+\hat\sigma_{t+1|t}\,\hat q_\alpha,\qquad
+\ES^\alpha_{t+1|t}=-\hat\mu_t+\hat\sigma_{t+1|t}\,\hat e_\alpha .
+\label{eq:fhs}
+\end{equation}
+GJR, HAR, GBM and LSTM all use this same function, with the same $W$ and
+on the same days.
+
+\subsection{Machine-learning models}
+All ML models use the same 13 predictors known at the close of day $t$:
+the return and its four lags, the 5-, 22- and 66-day volatilities, the
+22-day downside volatility, the drawdown from the running maximum and the
+three HAR components.
+
+\paragraph{QLIKE loss} With $y=r_{t+1}^2$ and forecast $h=\hat\sigma^2_{t+1|t}$,
+\begin{equation}
+\mathrm{QLIKE}(y,h)=\frac{y}{h}-\ln\frac{y}{h}-1,
+\label{eq:qlike}
+\end{equation}
+which is minimised in expectation at $h=\E[y\mid\mathcal F_t]$ and is
+robust to the noise of the proxy $r^2$ \cite{Patton2011}.
+
+\paragraph{GBM volatility} XGBoost \cite{ChenGuestrin2016} fits $f=\ln h$
+with a custom objective: the gradient of \eqref{eq:qlike} in $f$ is
+$1-y e^{-f}$, and I use the Fisher-scoring Hessian $\E[y e^{-f}]=1$, which
+is positive and stable. The base margin is $\ln\bar y$ of the training
+window; trees stop after 100 rounds without improvement on the last 20\% of
+the training window.
+
+\paragraph{LSTM volatility} An LSTM \cite{Hochreiter1997} reads the last
+22 days of standardised predictors; its last hidden state goes through a
+linear layer and a softplus to give $h>0$. It is trained with QLIKE, Adam
+\cite{KingmaBa2015} (learning rate $10^{-3}$, weight decay $10^{-4}$ on the
+weights only), mini-batches of 128 and early stopping (patience 25 epochs)
+on the last 20\% of the training window. The forecast is the average over
+3 random seeds.
+
+\paragraph{Quantile GBM (QGBM)} XGBoost with the pinball loss
+\begin{equation}
+\rho_\tau(L,q)=(L-q)\bigl(\tau-\1\{L<q\}\bigr)
+\label{eq:pinball}
+\end{equation}
+forecasts the loss quantiles $\tau\in\{0.975,0.99\}$ and a grid of $K=10$
+levels $\tau_k=0.975+(k-\tfrac12)\,0.025/K$ in the tail. ES is the mean of
+the grid,
+\begin{equation}
+\ES^{0.975}_{t+1|t}\approx\frac1K\sum_{k=1}^K q_{\tau_k,t+1|t},
+\label{eq:esgrid}
+\end{equation}
+and quantile crossing is removed by sorting. Applied to the empirical
+quantiles of the 1990--2024 losses, the grid understates the empirical
+ES by 4.3\% with $K=5$ and by 1.2\% with $K=10$, hence $K=10$.
+
+\subsection{Backtests}
+Let $I_{t+1}=\1\{L_{t+1}>\VaR^\alpha_{t+1|t}\}$, $N=\sum I$ and $T$ the
+number of test days.
+
+\paragraph{Kupiec} With $\hat p=N/T$ and $p=1-\alpha$,
+$LR_{uc}=-2\ln\bigl[(1-p)^{T-N}p^N\bigr]+2\ln\bigl[(1-\hat p)^{T-N}\hat p^N\bigr]\sim\chi^2_1$.
+
+\paragraph{Christoffersen} $LR_{ind}$ compares a first-order Markov chain
+for $I$ (transition probabilities $\pi_{01},\pi_{11}$) with independence,
+$\sim\chi^2_1$; $LR_{cc}=LR_{uc}+LR_{ind}\sim\chi^2_2$.
+
+\paragraph{Basel traffic light} For each rolling window of 250 days, the
+number of 99\% breaches gives the green (0--4), yellow (5--9) or red
+($\ge 10$) zone \cite{BCBS1996}.
+
+\paragraph{Acerbi--Szekely $Z_2$} For ES at $\alpha=0.975$,
+\begin{equation}
+Z_2=1-\frac{1}{T(1-\alpha)}\sum_{t}\frac{L_{t+1}I_{t+1}}{\ES^\alpha_{t+1|t}},
+\label{eq:z2}
+\end{equation}
+with $\E[Z_2]=0$ under a correct model and negative values when ES is too
+small. The one-sided $p$-value is computed by Monte Carlo (10,000 paths)
+from each model's own predictive distribution: the past window for HS, the
+FHS residual window for the volatility models, and for QGBM a loss equal to
+$\VaR+\mathrm{Exp}(\ES-\VaR)$ with probability 2.5\%, the tail that matches
+both forecasts.
+
+\subsection{Forecast comparison}
+\paragraph{Losses} VaR$_{99}$ forecasts are scored with the pinball loss
+\eqref{eq:pinball}; the pair (VaR$_{97.5}$, ES$_{97.5}$) with the FZ0 loss
+\cite{PattonZiegelChen2019}, which in returns ($v=-\VaR$, $e=-\ES$, $a=0.025$) reads
+\begin{equation}
+\mathrm{FZ0}(r,v,e)=-\frac{1}{a\,e}\,\1\{r\le v\}(v-r)+\frac{v}{e}+\ln(-e)-1 .
+\label{eq:fz0}
+\end{equation}
+Both are strictly consistent, so the true forecasts minimise their
+expectation.
+
+\paragraph{Diebold--Mariano} For $d_t=\ell^A_t-\ell^B_t$,
+$DM=\bar d/\sqrt{\hat\Omega/T}$ with $\hat\Omega$ the Newey--West
+long-run variance \cite{NeweyWest1987} with
+$\lfloor 4(T/100)^{2/9}\rfloor=7$ lags \cite{NeweyWest1994};
+$DM<-1.96$ means that $A$ is significantly better.
+
+\paragraph{Model Confidence Set} The MCS \cite{HansenLundeNason2011}
+removes the worst model step by step while the range statistic
+$T_R=\max_{i,j}|\bar d_{ij}|/\sqrt{\widehat{\mathrm{Var}}(\bar d_{ij})}$ is
+significant; variances and critical values come from a moving-block
+bootstrap (block 10, 10,000 draws). The 90\% MCS keeps the models with MCS
+$p$-value $\ge 0.10$.
+
+% =============================================================================
+\section{Data}
+\label{sec:data}
+
+\paragraph{Source} The data come from the CRSP daily stock file \cite{CRSP}, obtained
+through WRDS under the University of Lausanne licence. The extract
+(\texttt{DataBaseAI.csv}, 9.7 GB, \RawRows{} stock-day rows) has one row
+per stock and day with the identifier, SIC code, name, dividend, volume,
+return, bid, ask, shares outstanding, number of trades and the market-level
+CRSP value- and equal-weighted returns \texttt{vwretd} and
+\texttt{ewretd}. CRSP data are licensed and cannot be redistributed; the
+repository contains the code and the instructions to download the same
+extract from WRDS.
+
+\paragraph{Cleaning} The target series is \texttt{vwretd}, the return of
+the value-weighted portfolio of all CRSP stocks including dividends. Since
+it is repeated on every stock row of a day, the file is read in chunks and
+collapsed to one row per trading day. Table~\ref{tab:cleaning} lists the
+steps. No day had a missing or invalid market return, so nothing was
+interpolated or back-filled. The first 65 days are used as warm-up for the
+66-day rolling features and the last day has no next-day target, which
+leaves \CleanRows{} days from April 1990 to December 2024.
+
+\begin{table}[tbhp]
+\caption{Cleaning steps (from \texttt{output/cleaning\_log.csv}).}
+\label{tab:cleaning}
+\centering\small
+\input{tables/cleaning}
+\end{table}
+
+\paragraph{Consistency check} The value-weighted return cannot be rebuilt
+from the extract because it contains neither prices (market caps) nor
+delisting returns. I therefore check the equal-weighted return: the daily
+mean of the valid stock returns (on average \EwStocks{} stocks a day)
+matches CRSP \texttt{ewretd} with correlation \EwCorr{}, a median absolute
+gap of \EwMedDiff{} bp and a mean gap of \EwMeanDiff{} bp; \EwShareTen\%
+of the days differ by less than 10 bp. The largest gap, \EwMaxDiff{} bp,
+occurs on 19 March 2020; the largest gaps cluster on the crash days of
+March 2020, when many delistings occur and the missing delisting returns
+matter most. The stock-level file is therefore consistent with the
+market-level series used in the paper.
+
+\paragraph{Features and samples} Figure~\ref{fig:data} shows the series.
+Daily returns have fat tails and strong volatility clustering, with peaks
+in 2008 and March 2020 (the loss on 16 March 2020 is 11.8\%). The
+predictors of Section~\ref{sec:method} are computed from past returns only.
+The sample is split chronologically: training 1990--2009 (4,978 days),
+validation 2010--2017 (2,013 days) and test 2018--2024 (\Tdays{} target
+days). The test period contains the COVID-19 crash, the 2022 bear market
+and calmer years, which makes it a demanding period for risk models.
+
+\begin{figure}[tbhp]
+\centering
+\includegraphics[width=\textwidth]{sanity_checks.png}
+\caption{CRSP value-weighted market, 1990--2024. Top: daily simple return
+(decimal) and 22-day rolling volatility (annualised, decimal). Bottom:
+histogram of daily returns against the normal density with the same mean
+and standard deviation, and number of stocks in CRSP per day.}
+\label{fig:data}
+\end{figure}
+
+% =============================================================================
+\section{Implementation}
+\label{sec:impl}
+
+\paragraph{Pipeline} The project is written in Python 3.9 and is organised
+in stages that run independently, each as a module and as a notebook with
+identical code:
+\texttt{data\_preparation} (reading, cleaning, features, sanity checks),
+\texttt{consistency\_check} (equal-weighted rebuild),
+\texttt{traditional\_models} (HS, GJR, HAR),
+\texttt{ml\_models} (GBM, LSTM, QGBM) and \texttt{backtesting} (tests,
+losses, DM, MCS, verdict). Shared code (sample dates, the empirical VaR/ES,
+the FHS step, the forecast table format) is in \texttt{risk\_common.py}, so
+every model uses exactly the same tail step and test days. Each stage
+reads the files of the previous one from \texttt{output/}, and the tables
+of this paper are generated from those files by
+\texttt{paper/make\_tables.py}.
+
+\paragraph{Libraries} \texttt{pandas} and \texttt{numpy} for data,
+\texttt{scipy} for the GJR likelihood (SLSQP) and the test distributions,
+\texttt{xgboost} for the GBM and QGBM, \texttt{torch} for the LSTM and
+\texttt{matplotlib} for figures. HAR (OLS), the FHS step, all backtests,
+the DM test, the Newey--West variance, the block bootstrap and the MCS are
+written by hand, and each test was validated on simulated data with a known
+answer (e.g.\ Kupiec rejects 6.7\% of correct models at 5\%, FZ0 is minimal
+at the true (VaR, ES), the MCS keeps two equal models and removes a worse
+one).
+
+\paragraph{Out-of-sample protocol} Every forecast for day $t+1$ uses only
+data up to day $t$. The econometric models are re-estimated every 22 days
+on an expanding window. The ML hyperparameters are chosen on a small grid
+(Table~\ref{tab:tuning}) by training on 1990--2009 and scoring the
+training loss on 2010--2017. The chosen models, trained on 1990--2009,
+produce the 2010--2017 forecasts whose residuals fill the first FHS
+windows; before the first test day each model is retrained on 1990--2017
+and then refitted at the start of every year on an expanding window.
+Early stopping uses the last 20\% of each training window, never the
+validation or test years. The refit frequency differs between families
+(22 days vs one year) because training the ML models is costlier; the ML
+forecasts still use each day's predictors.
+
+\begin{table}[tbhp]
+\caption{Hyperparameter search: each candidate is trained on 1990--2009 and
+scored with its training loss (QLIKE for GBM and LSTM, average pinball
+loss over the quantile levels for QGBM) on 2010--2017; bold = chosen.}
+\label{tab:tuning}
+\centering\small
+\input{tables/tuning}
+\end{table}
+
+\paragraph{Reproducibility and cost} Random seeds are fixed (42 for
+\texttt{numpy}, \texttt{torch} and \texttt{xgboost}). On a laptop CPU, the
+data preparation and the consistency check each need one pass of several
+minutes over the 9.7 GB file (later runs of the data preparation use a
+cached parquet file); the ML models take about 15 minutes, most of it for
+the LSTM, and the other stages a few minutes each. No GPU is needed.
+
+% =============================================================================
+\section{Results}
+\label{sec:results}
+
+\input{results_text}
+
+% =============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+\input{conclusion_text}
+
+% =============================================================================
+\begin{thebibliography}{99}
+
+\bibitem{AcerbiSzekely2014}
+{\sc C.~Acerbi and B.~Szekely}, {\em Backtesting expected shortfall}, Risk,
+  (2014), pp.~76--81.
+
+\bibitem{Artzner1999}
+{\sc P.~Artzner, F.~Delbaen, J.-M. Eber, and D.~Heath}, {\em Coherent
+  measures of risk}, Math. Finance, 9 (1999), pp.~203--228.
+
+\bibitem{BaroneAdesi1999}
+{\sc G.~Barone-Adesi, K.~Giannopoulos, and L.~Vosper}, {\em {VaR} without
+  correlations for portfolios of derivative securities}, J. Futures
+  Markets, 19 (1999), pp.~583--602.
+
+\bibitem{BCBS1996}
+{\sc Basel Committee on Banking Supervision}, {\em Supervisory framework for
+  the use of ``backtesting'' in conjunction with the internal models
+  approach to market risk capital requirements}, Bank for International
+  Settlements, 1996.
+
+\bibitem{BCBS2019}
+{\sc Basel Committee on Banking Supervision}, {\em Minimum capital
+  requirements for market risk}, Bank for International Settlements, 2019.
+
+\bibitem{Bollerslev1986}
+{\sc T.~Bollerslev}, {\em Generalized autoregressive conditional
+  heteroskedasticity}, J. Econometrics, 31 (1986), pp.~307--327.
+
+\bibitem{Bucci2020}
+{\sc A.~Bucci}, {\em Realized volatility forecasting with neural networks},
+  J. Financ. Econom., 18 (2020), pp.~502--531.
+
+\bibitem{ChenGuestrin2016}
+{\sc T.~Chen and C.~Guestrin}, {\em {XGBoost}: A scalable tree boosting
+  system}, in Proceedings of the 22nd ACM SIGKDD International Conference
+  on Knowledge Discovery and Data Mining, 2016, pp.~785--794.
+
+\bibitem{ChristensenSiggaardVeliyev2023}
+{\sc K.~Christensen, M.~Siggaard, and B.~Veliyev}, {\em A machine learning
+  approach to volatility forecasting}, J. Financ. Econom., 21 (2023),
+  pp.~1680--1727.
+
+\bibitem{Christoffersen1998}
+{\sc P.~F. Christoffersen}, {\em Evaluating interval forecasts}, Internat.
+  Econom. Rev., 39 (1998), pp.~841--862.
+
+\bibitem{Corsi2009}
+{\sc F.~Corsi}, {\em A simple approximate long-memory model of realized
+  volatility}, J. Financ. Econom., 7 (2009), pp.~174--196.
+
+\bibitem{CRSP}
+{\sc Center for Research in Security Prices}, {\em CRSP US Stock Database,
+  daily stock file}, University of Chicago Booth School of Business,
+  accessed through Wharton Research Data Services, 2025.
+
+\bibitem{DieboldMariano1995}
+{\sc F.~X. Diebold and R.~S. Mariano}, {\em Comparing predictive accuracy},
+  J. Bus. Econom. Statist., 13 (1995), pp.~253--263.
+
+\bibitem{FisslerZiegel2016}
+{\sc T.~Fissler and J.~F. Ziegel}, {\em Higher order elicitability and
+  {O}sband's principle}, Ann. Statist., 44 (2016), pp.~1680--1707.
+
+\bibitem{GJR1993}
+{\sc L.~R. Glosten, R.~Jagannathan, and D.~E. Runkle}, {\em On the relation
+  between the expected value and the volatility of the nominal excess
+  return on stocks}, J. Finance, 48 (1993), pp.~1779--1801.
+
+\bibitem{Gneiting2011}
+{\sc T.~Gneiting}, {\em Making and evaluating point forecasts}, J. Amer.
+  Statist. Assoc., 106 (2011), pp.~746--762.
+
+\bibitem{GuKellyXiu2020}
+{\sc S.~Gu, B.~Kelly, and D.~Xiu}, {\em Empirical asset pricing via machine
+  learning}, Rev. Financ. Stud., 33 (2020), pp.~2223--2273.
+
+\bibitem{HansenLundeNason2011}
+{\sc P.~R. Hansen, A.~Lunde, and J.~M. Nason}, {\em The model confidence
+  set}, Econometrica, 79 (2011), pp.~453--497.
+
+\bibitem{Hochreiter1997}
+{\sc S.~Hochreiter and J.~Schmidhuber}, {\em Long short-term memory},
+  Neural Comput., 9 (1997), pp.~1735--1780.
+
+\bibitem{HullWhite1998}
+{\sc J.~Hull and A.~White}, {\em Incorporating volatility updating into the
+  historical simulation method for value-at-risk}, J. Risk, 1 (1998),
+  pp.~5--19.
+
+\bibitem{KingmaBa2015}
+{\sc D.~P. Kingma and J.~Ba}, {\em Adam: A method for stochastic
+  optimization}, in International Conference on Learning Representations,
+  2015.
+
+\bibitem{KoenkerBassett1978}
+{\sc R.~Koenker and G.~Bassett}, {\em Regression quantiles}, Econometrica,
+  46 (1978), pp.~33--50.
+
+\bibitem{Kupiec1995}
+{\sc P.~H. Kupiec}, {\em Techniques for verifying the accuracy of risk
+  measurement models}, J. Derivatives, 3 (1995), pp.~73--84.
+
+\bibitem{McNeilFrey2000}
+{\sc A.~J. McNeil and R.~Frey}, {\em Estimation of tail-related risk
+  measures for heteroscedastic financial time series: an extreme value
+  approach}, J. Empir. Finance, 7 (2000), pp.~271--300.
+
+\bibitem{NeweyWest1987}
+{\sc W.~K. Newey and K.~D. West}, {\em A simple, positive semi-definite,
+  heteroskedasticity and autocorrelation consistent covariance matrix},
+  Econometrica, 55 (1987), pp.~703--708.
+
+\bibitem{NeweyWest1994}
+{\sc W.~K. Newey and K.~D. West}, {\em Automatic lag selection in covariance
+  matrix estimation}, Rev. Econom. Stud., 61 (1994), pp.~631--653.
+
+\bibitem{Patton2011}
+{\sc A.~J. Patton}, {\em Volatility forecast comparison using imperfect
+  volatility proxies}, J. Econometrics, 160 (2011), pp.~246--256.
+
+\bibitem{PattonZiegelChen2019}
+{\sc A.~J. Patton, J.~F. Ziegel, and R.~Chen}, {\em Dynamic semiparametric
+  models for expected shortfall (and value-at-risk)}, J. Econometrics, 211
+  (2019), pp.~388--413.
+
+\bibitem{Pritsker2006}
+{\sc M.~Pritsker}, {\em The hidden dangers of historical simulation}, J.
+  Bank. Finance, 30 (2006), pp.~561--582.
+
+\bibitem{Taylor2019}
+{\sc J.~W. Taylor}, {\em Forecasting value at risk and expected shortfall
+  using a semiparametric approach based on the asymmetric {L}aplace
+  distribution}, J. Bus. Econom. Statist., 37 (2019), pp.~121--133.
+
+\end{thebibliography}
+
+% =============================================================================
+\appendix
+\section{Declaration of tools used}
+\label{app:tools}
+
+\input{tools_text}
+
+\end{document}

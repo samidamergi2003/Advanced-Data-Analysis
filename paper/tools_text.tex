@@ -1,0 +1,39 @@
+% Declaration of tools (Section 5 of the course requirements).
+The following tools were used. All results reported in the paper come from
+running the code of the repository; I checked the code, ran it and take
+responsibility for its content.
+
+\begin{itemize}
+\item \textbf{Python 3.9} with \texttt{numpy}, \texttt{pandas},
+\texttt{pyarrow}, \texttt{scipy}, \texttt{xgboost}, \texttt{torch} and
+\texttt{matplotlib}; \textbf{Jupyter} notebooks and \textbf{VS Code} as
+editor; \textbf{WRDS} to download the CRSP data; \textbf{LaTeX} (MiKTeX,
+SIAM class \texttt{siamart171218}) to typeset the paper.
+
+\item \textbf{Claude Code (Anthropic, model Claude Opus)}, a generative AI
+coding assistant used inside VS Code. It was used to:
+  \begin{itemize}
+  \item explain concepts and review results of my data preparation and
+  traditional models (simple vs.\ log returns, the negative daily HAR
+  coefficient, GJR volatility above 100\% in March 2020, the delay of
+  historical simulation);
+  \item write the module \texttt{ml\_models.py} (GBM and LSTM volatility
+  models with the QLIKE loss, quantile GBM with the ES grid, tuning and
+  yearly refits), following the specification of my project explainer, and
+  review it for consistency with the theory;
+  \item write the module \texttt{backtesting.py} (Kupiec, Christoffersen,
+  traffic light, Acerbi--Szekely $Z_2$ with Monte Carlo $p$-values, FZ0 and
+  pinball losses, Diebold--Mariano with Newey--West variance, Model
+  Confidence Set, decision rule) and the synthetic-data checks of these
+  tests;
+  \item write \texttt{consistency\_check.py} (equal-weighted rebuild), small
+  changes to \texttt{risk\_common.py}, and the conversion of the modules to
+  notebooks;
+  \item write \texttt{paper/make\_tables.py} and a first draft of this
+  paper, which I then reviewed and edited.
+  \end{itemize}
+\end{itemize}
+
+The research question, the choice of models and of the evaluation
+framework, the data extraction, \texttt{data\_preparation.py} and
+\texttt{traditional\_models.py} are my own work.

@@ -1,0 +1,12 @@
+\begin{tabular}{llrr}
+\toprule
+Step & Operation & Rows before & Rows after \\
+\midrule
+1a & raw rows -> parseable dates & 99,547,177 & 99,547,177 \\
+1b & keep sample window & 99,547,177 & 67,662,881 \\
+1c & collapse stock rows to dates & 67,662,881 & 8,817 \\
+2a & drop days with missing vwretd & 8,817 & 8,817 \\
+5a & drop warm-up rows & 8,817 & 8,752 \\
+5b & drop rows without target & 8,752 & 8,751 \\
+\bottomrule
+\end{tabular}
