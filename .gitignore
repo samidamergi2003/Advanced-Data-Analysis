@@ -17,9 +17,18 @@ output/forecasts/*
 # ---- Run logs ---------------------------------------------------------------
 *.log
 
-# ---- Course documents and private notes -------------------------------------
+# ---- Course documents, slides (not part of the code repository) -------------
 /*.pdf
-presentation/make_deck.js
+!/Report_Damergi_VaR_ES.pdf
+presentation/
+paper/main.pdf
+
+# ---- Script versions of the notebooks (the repository holds the notebooks) --
+/data_preparation.py
+/consistency_check.py
+/traditional_models.py
+/ml_models.py
+/backtesting.py
 
 # ---- Python / Jupyter / editors -------------------------------------------
 __pycache__/

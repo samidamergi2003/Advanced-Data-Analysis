@@ -397,8 +397,8 @@ and standard deviation, and number of stocks in CRSP per day.}
 \label{sec:impl}
 
 \paragraph{Pipeline} The project is written in Python 3.9 and is organised
-in stages that run independently, each as a module and as a notebook with
-identical code:
+in stages that run independently, each as a Jupyter notebook that runs
+top to bottom:
 \texttt{data\_preparation} (reading, cleaning, features, sanity checks),
 \texttt{consistency\_check} (equal-weighted rebuild),
 \texttt{traditional\_models} (HS, GJR, HAR),

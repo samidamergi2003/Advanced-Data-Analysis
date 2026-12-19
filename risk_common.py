@@ -4,7 +4,7 @@ risk_common.py
 Shared pieces for every VaR / ES model of the project (traditional and ML):
 
     - constants (confidence levels, FHS window, dates, refit frequency)
-    - loading the clean data produced by data_preparation.py
+    - loading the clean data produced by data_preparation.ipynb
     - the empirical quantile / ES rule (used by HS and by FHS)
     - the COMMON FHS TAIL STEP (Project explainer, Sec. 4.4): every volatility
       model (GJR, HAR, GBM, LSTM) turns its sigma forecast into VaR / ES with
@@ -59,13 +59,13 @@ ESTIMATION_WINDOW = None         # None = expanding window from 1990; or an int
 # =============================================================================
 
 def load_clean():
-    """Clean data from data_preparation.py, sorted by origin date."""
+    """Clean data from data_preparation.ipynb, sorted by origin date."""
     df = pd.read_parquet(CLEAN_PATH)
     needed = {"date", "target_date", "r", "L_next", "r2_next",
               "rv_d", "rv_w", "rv_m", "split"}
     missing = needed - set(df.columns)
     assert not missing, (f"clean data lacks {missing}: re-run "
-                         "data_preparation.py")
+                         "data_preparation.ipynb")
     df = df.sort_values("date").reset_index(drop=True)
     assert df["date"].is_unique and df["target_date"].notna().all()
     assert (df["target_date"] > df["date"]).all()
