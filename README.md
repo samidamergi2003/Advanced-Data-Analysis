@@ -8,7 +8,7 @@
 
 **Answer.** No. The volatility-filtered models (GJR-GARCH, HAR, gradient boosting, LSTM) all pass the coverage and ES backtests on 2018–2024. Historical simulation and the quantile GBM fail them. The best ML model (gradient boosting) is not significantly better than GJR on the joint VaR–ES loss (Diebold–Mariano p = 0.65), so ML ties at best.
 
-Video (about 15 min): *link to be added*
+Video (about 15 min): [Video.mp4](Video.mp4)
 
 ## Data
 
